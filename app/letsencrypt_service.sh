@@ -161,6 +161,32 @@ function cleanup_links {
     fi
 }
 
+function get_challenge_alias {
+    # Print the acme.sh challenge alias for domain $1.
+    # $2: explicit alias (used as is for every domain), $3: alias zone
+    # (alias = first label of the domain + zone, e.g. app.example.com + alias.tld -> app.alias.tld).
+    local domain="${1:?}"
+    local explicit_alias="${2:-}"
+    local alias_zone="${3:-}"
+    explicit_alias="${explicit_alias// }"
+    alias_zone="${alias_zone// }"
+    if [[ -n "${explicit_alias}" ]]; then
+        echo "${explicit_alias%.}"
+        return 0
+    fi
+    if [[ -n "${alias_zone}" ]]; then
+        # A wildcard is validated on the record of its base domain.
+        domain="${domain#\*.}"
+        local first_label="${domain%%.*}"
+        if [[ -n "${first_label}" && "${first_label}" != "${domain}" ]]; then
+            alias_zone="${alias_zone#.}"
+            echo "${first_label}.${alias_zone%.}"
+            return 0
+        fi
+    fi
+    return 1
+}
+
 function update_cert {
     local cid="${1:?}"
     local hosts_var
@@ -513,9 +539,38 @@ function update_cert {
     mkdir -p "${absolute_certificate_dir}"
     set_ownership_and_permissions "${absolute_certificate_dir}"
 
+    # DNS alias mode (acme.sh --challenge-alias), DNS-01 only.
+    # Precedence: per container/standalone ACME_CHALLENGE_ALIAS (same alias for every domain),
+    # then per container/standalone ACME_CHALLENGE_ALIAS_ZONE, then global ACME_CHALLENGE_ALIAS_ZONE
+    # (alias derived per domain as <first label>.<zone>).
+    local -n acme_challenge_alias="ACME_${cid}_CHALLENGE_ALIAS"
+    local -n acme_challenge_alias_zone="ACME_${cid}_CHALLENGE_ALIAS_ZONE"
+    local challenge_alias_zone="${acme_challenge_alias_zone:-${ACME_CHALLENGE_ALIAS_ZONE:-}}"
+    local challenge_alias_mode='false'
+    if [[ -n "${acme_challenge_alias// }" || -n "${challenge_alias_zone// }" ]]; then
+        if [[ "${acme_challenge}" == "DNS-01" ]]; then
+            challenge_alias_mode='true'
+        else
+            echo "Warning: ACME_CHALLENGE_ALIAS / ACME_CHALLENGE_ALIAS_ZONE are only used with the DNS-01 challenge, ignoring them for ${base_domain}."
+        fi
+    fi
+
     for domain in "${hosts_array[@]}"; do
         # Add all the domains to certificate
         params_issue_arr+=(--domain "${domain}")
+        if parse_true "${challenge_alias_mode}"; then
+            # acme.sh matches --challenge-alias values to --domain values by position,
+            # so every domain gets one ('no' = no alias for this domain).
+            local challenge_alias
+            challenge_alias="$(get_challenge_alias "${domain}" "${acme_challenge_alias}" "${challenge_alias_zone}")"
+            if [[ -n "${challenge_alias}" ]]; then
+                echo "Info: DNS alias mode, the challenge for ${domain} will use _acme-challenge.${challenge_alias}"
+                params_issue_arr+=(--challenge-alias "${challenge_alias}")
+            else
+                echo "Warning: could not determine a challenge alias for ${domain}, using its own _acme-challenge record."
+                params_issue_arr+=(--challenge-alias no)
+            fi
+        fi
         # If enabled, add location configuration for the domain
         if [[ "${acme_challenge}" == "HTTP-01" ]] && parse_true "${ACME_HTTP_CHALLENGE_LOCATION:=false}"; then
             add_location_configuration "${domain}" || reload_nginx

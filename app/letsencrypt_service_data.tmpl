@@ -45,6 +45,8 @@ ACME_CONTAINERS=(
         {{ $CA_URI := trim (coalesce $container.Env.ACME_CA_URI "") }}
         {{ $CA_BUNDLE := trim (coalesce $container.Env.ACME_CA_BUNDLE "") }}
         {{ $ACME_CHALLENGE := trim (coalesce $container.Env.ACME_CHALLENGE "") }}
+        {{ $ACME_CHALLENGE_ALIAS := trim (coalesce $container.Env.ACME_CHALLENGE_ALIAS "") }}
+        {{ $ACME_CHALLENGE_ALIAS_ZONE := trim (coalesce $container.Env.ACME_CHALLENGE_ALIAS_ZONE "") }}
         {{ $ACME_CERT_PROFILE := trim (coalesce $container.Env.ACME_CERT_PROFILE "") }}
         {{ $ACMESH_DNS_API_CONFIG := fromYaml (coalesce $container.Env.ACMESH_DNS_API_CONFIG "") }}
         {{ $PREFERRED_CHAIN := trim (coalesce $container.Env.ACME_PREFERRED_CHAIN "") }}
@@ -72,6 +74,8 @@ ACME_CONTAINERS=(
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CA_URI="{{ $CA_URI }}"
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CA_BUNDLE="{{ $CA_BUNDLE }}"
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE="{{ $ACME_CHALLENGE }}"
+                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS="{{ $ACME_CHALLENGE_ALIAS }}"
+                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS_ZONE="{{ $ACME_CHALLENGE_ALIAS_ZONE }}"
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CERT_PROFILE="{{ $ACME_CERT_PROFILE }}"
                 {{- if $ACMESH_DNS_API_CONFIG }}
                     {{- "\n" }}declare -A ACMESH_{{ $cid }}_{{ $hostHash }}_DNS_API_CONFIG=(
@@ -108,6 +112,8 @@ ACME_CONTAINERS=(
             {{- "\n" }}ACME_{{ $cid }}_CA_URI="{{ $CA_URI }}"
             {{- "\n" }}ACME_{{ $cid }}_CA_BUNDLE="{{ $CA_BUNDLE }}"
             {{- "\n" }}ACME_{{ $cid }}_CHALLENGE="{{ $ACME_CHALLENGE }}"
+            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS="{{ $ACME_CHALLENGE_ALIAS }}"
+            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS_ZONE="{{ $ACME_CHALLENGE_ALIAS_ZONE }}"
             {{- "\n" }}ACME_{{ $cid }}_CERT_PROFILE="{{ $ACME_CERT_PROFILE }}"
             {{- if $ACMESH_DNS_API_CONFIG }}
                 {{- "\n" }}declare -A ACMESH_{{ $cid }}_DNS_API_CONFIG=(

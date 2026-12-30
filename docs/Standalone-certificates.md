@@ -98,6 +98,18 @@ declare -A ACMESH_alt_DNS_API_CONFIG=(
 )
 ```
 
+`ACME_uniqueidentifier_CHALLENGE_ALIAS`: alias domain(s) for [DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation). It is a bash array index-correlated with `ACME_uniqueidentifier_HOST`. One value is used for every name, otherwise give one value per name. An empty or `no` entry means no alias for that name. Any other number of values is logged as an error, and the certificate is requested without aliases. Only used with the DNS-01 challenge.
+
+`ACME_uniqueidentifier_CHALLENGE_ALIAS_ZONE`: alias zone(s) for [DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation). The alias of each name is `<first label of the name>.<alias zone>`. It is a bash array with the same rules as `ACME_uniqueidentifier_CHALLENGE_ALIAS`. It defaults to the **acme-companion** container's `ACME_CHALLENGE_ALIAS_ZONE`. `ACME_uniqueidentifier_CHALLENGE_ALIAS` takes precedence over it.
+
+Example: `_acme-challenge.nas.yourdomain.tld` is a CNAME to `_acme-challenge.nas.alias-zone.tld`, `_acme-challenge.storage.yourdomain.tld` is a CNAME to `_acme-challenge.storage.other-alias-zone.tld`, and `backup.yourdomain.tld` uses its own record:
+```bash
+ACME_STANDALONE_CERTS=('nas')
+ACME_nas_HOST=('nas.yourdomain.tld' 'storage.yourdomain.tld' 'backup.yourdomain.tld')
+ACME_nas_CHALLENGE=DNS-01
+ACME_nas_CHALLENGE_ALIAS_ZONE=('alias-zone.tld' 'other-alias-zone.tld' 'no')
+```
+
 ### Picking up changes to letsencrypt_user_data
 
 The container does not actively watch the `/app/letsencrypt_user_data` file for changes.

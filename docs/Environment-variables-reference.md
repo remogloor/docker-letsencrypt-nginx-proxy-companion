@@ -8,6 +8,7 @@
 | `ACME_CA_BUNDLE` | Alpine trust store | — | [Container configuration](./Container-configuration.md#optional-container-environment-variables-for-custom-configuration) |
 | `ACME_CHALLENGE` | `HTTP-01` | — | [Let's Encrypt and ACME › DNS-01 challenge](./Let's-Encrypt-and-ACME.md#dns-01-acme-challenge) |
 | `ACMESH_DNS_API_CONFIG` | — | — | [Let's Encrypt and ACME › DNS-01 challenge](./Let's-Encrypt-and-ACME.md#dns-01-acme-challenge) |
+| `ACME_CHALLENGE_ALIAS_ZONE` | — | — | [Let's Encrypt and ACME › DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation) |
 | `ACME_CERT_PROFILE` | CA default | — | [Let's Encrypt and ACME › Default certificate profile](./Let's-Encrypt-and-ACME.md#default-certificate-profile) |
 | `ACME_EAB_KID` | — | — | [Zero SSL](./Zero-SSL.md) · [Google Trust Services](./Google-Trust-Services.md) |
 | `ACME_EAB_HMAC_KEY` | — | — | [Zero SSL](./Zero-SSL.md) · [Google Trust Services](./Google-Trust-Services.md) |
@@ -49,6 +50,8 @@
 | `ACME_CA_BUNDLE` | acme-companion's `ACME_CA_BUNDLE` | — | [Let's Encrypt and ACME › Alternate trusted root CA](./Let's-Encrypt-and-ACME.md#alternate-trusted-root-ca) |
 | `ACME_CHALLENGE` | acme-companion's `ACME_CHALLENGE` | — | [Let's Encrypt and ACME › DNS-01 challenge](./Let's-Encrypt-and-ACME.md#dns-01-acme-challenge) |
 | `ACMESH_DNS_API_CONFIG` | acme-companion's `ACMESH_DNS_API_CONFIG` | — | [Let's Encrypt and ACME › DNS-01 challenge](./Let's-Encrypt-and-ACME.md#dns-01-acme-challenge) |
+| `ACME_CHALLENGE_ALIAS` | — | — | [Let's Encrypt and ACME › DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation) |
+| `ACME_CHALLENGE_ALIAS_ZONE` | acme-companion's `ACME_CHALLENGE_ALIAS_ZONE` | — | [Let's Encrypt and ACME › DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation) |
 | `ACME_CERT_PROFILE` | acme-companion's `ACME_CERT_PROFILE` or CA default | — | [Let's Encrypt and ACME › Certificate profile](./Let's-Encrypt-and-ACME.md#certificate-profile) |
 | `ACME_EAB_KID` | acme-companion's `ACME_EAB_KID` | — | [Zero SSL](./Zero-SSL.md) · [Google Trust Services](./Google-Trust-Services.md) |
 | `ACME_EAB_HMAC_KEY` | acme-companion's `ACME_EAB_HMAC_KEY` | — | [Zero SSL](./Zero-SSL.md) · [Google Trust Services](./Google-Trust-Services.md) |

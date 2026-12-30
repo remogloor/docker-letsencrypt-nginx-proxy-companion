@@ -25,6 +25,8 @@ globalTests+=(
 	certs_default_renew_deprecated
 	ocsp_must_staple
 	certs_persistence
+	challenge_alias
+	challenge_alias_args
 )
 
 # The acme_eab test requires Pebble with a specific configuration

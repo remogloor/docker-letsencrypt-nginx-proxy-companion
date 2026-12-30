@@ -109,6 +109,7 @@ jobs:
             acme_hooks,
             ocsp_must_staple,
             certs_persistence,
+            challenge_alias,
           ]
         setup: [2containers, 3containers]
         pebble-config: [pebble-config.json]
@@ -129,6 +130,9 @@ jobs:
             setup: 2containers
             pebble-config: pebble-config.json
           - test-name: renew_private_keys
+            setup: 2containers
+            pebble-config: pebble-config.json
+          - test-name: challenge_alias_args
             setup: 2containers
             pebble-config: pebble-config.json
     runs-on: ubuntu-latest

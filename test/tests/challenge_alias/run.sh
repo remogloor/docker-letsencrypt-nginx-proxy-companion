@@ -2,8 +2,8 @@
 
 ## Test DNS-01 certificates in DNS alias mode (acme.sh --challenge-alias).
 ## _acme-challenge.<domain> is a CNAME (on pebble-challtestsrv) to a record in
-## the alias zone acme-alias.wtf, and the test DNS API hook only accepts
-## records inside that zone.
+## the alias zones acme-alias.wtf / acme-alias2.wtf, and the test DNS API hook
+## only accepts records inside those zones.
 
 if [[ -z ${GITHUB_ACTIONS} ]]; then
   le_container_name="$(basename "${0%/*}")_$(date "+%Y-%m-%d_%H.%M.%S")"
@@ -13,15 +13,16 @@ fi
 test_dir="${GITHUB_WORKSPACE}/test/tests/challenge_alias"
 challtestsrv='http://pebble-challtestsrv:8055'
 alias_zone='acme-alias.wtf'
+alias_zone2='acme-alias2.wtf'
 
 # Create the ${domains} array from comma separated domains in TEST_DOMAINS.
 IFS=',' read -r -a domains <<< "${TEST_DOMAINS}"
 
-# CNAME targets: le1 and le2 use the alias derived from ACME_CHALLENGE_ALIAS_ZONE,
-# le3 uses the explicit ACME_CHALLENGE_ALIAS.
+# CNAME targets: le1 and le2 use aliases derived from a two entry ACME_CHALLENGE_ALIAS_ZONE
+# list (a different alias zone for each name), le3 uses the explicit ACME_CHALLENGE_ALIAS.
 declare -A cname_targets=(
   ["${domains[0]}"]="${domains[0]%%.*}.${alias_zone}"
-  ["${domains[1]}"]="${domains[1]%%.*}.${alias_zone}"
+  ["${domains[1]}"]="${domains[1]%%.*}.${alias_zone2}"
   ["${domains[2]}"]="explicit.${alias_zone}"
 )
 
@@ -50,10 +51,10 @@ function cleanup {
 }
 trap cleanup EXIT
 
-# SAN certificate for le1 + le2 with a per domain alias derived from the alias zone.
+# SAN certificate for le1 + le2, one alias zone per name (index-correlated with ACME_HOST).
 run_nginx_container --hosts "${domains[0]},${domains[1]}" --name "${domains[0]}" \
   --cli-args "--env ACME_CHALLENGE=DNS-01" \
-  --cli-args "--env ACME_CHALLENGE_ALIAS_ZONE=${alias_zone}"
+  --cli-args "--env ACME_CHALLENGE_ALIAS_ZONE=${alias_zone},${alias_zone2}"
 # Single certificate for le3 with an explicit alias.
 run_nginx_container --hosts "${domains[2]}" \
   --cli-args "--env ACME_CHALLENGE=DNS-01" \

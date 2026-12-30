@@ -2,19 +2,18 @@
 
 # acme.sh DNS API hook for the test suite: publishes the DNS-01 TXT records
 # on pebble-challtestsrv through its management API.
-# It refuses any record outside the alias zone, so a challenge that does not
+# It refuses any record outside the alias zones, so a challenge that does not
 # use the DNS alias fails instead of passing silently.
 
 CHALLTESTSRV_URL="http://10.30.50.3:8055"
-CHALLTESTSRV_ALIAS_ZONE="acme-alias.wtf"
 
 dns_challtestsrv_add() {
   fulldomain="${1}"
   txtvalue="${2}"
   case "${fulldomain}" in
-    *."${CHALLTESTSRV_ALIAS_ZONE}") ;;
+    *.acme-alias.wtf | *.acme-alias2.wtf) ;;
     *)
-      _err "challtestsrv hook: ${fulldomain} is not in the alias zone ${CHALLTESTSRV_ALIAS_ZONE}"
+      _err "challtestsrv hook: ${fulldomain} is not in the alias zones acme-alias.wtf / acme-alias2.wtf"
       return 1
       ;;
   esac

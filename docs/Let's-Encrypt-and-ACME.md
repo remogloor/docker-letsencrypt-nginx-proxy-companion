@@ -78,11 +78,29 @@ _acme-challenge.api.otherdomain.tld.  CNAME   _acme-challenge.api.alias-zone.tld
 
 The alias is set with one of the following environment variables (only used when the challenge is `DNS-01`):
 
-- `ACME_CHALLENGE_ALIAS` on the proxied container: the alias domain used for every domain of the container's certificate(s) (for instance `validation.alias-zone.tld` if every `_acme-challenge.<domain>` record is a CNAME to `_acme-challenge.validation.alias-zone.tld`).
-- `ACME_CHALLENGE_ALIAS_ZONE` on the proxied container: the alias is derived for each domain as `<first label of the domain>.<alias zone>`. With `ACME_CHALLENGE_ALIAS_ZONE=alias-zone.tld`, `app.yourdomain.tld` uses `_acme-challenge.app.alias-zone.tld`, `yourdomain.tld` uses `_acme-challenge.yourdomain.alias-zone.tld` and `*.yourdomain.tld` uses the same record as `yourdomain.tld`. Make sure that the first labels of your domains do not collide in the alias zone, or use `ACME_CHALLENGE_ALIAS` instead.
-- `ACME_CHALLENGE_ALIAS_ZONE` on the acme-companion container: default alias zone for every certificate obtained with the DNS-01 challenge.
+- `ACME_CHALLENGE_ALIAS` on the proxied container: the alias domain(s). For instance `validation.alias-zone.tld` if `_acme-challenge.<domain>` is a CNAME to `_acme-challenge.validation.alias-zone.tld`.
+- `ACME_CHALLENGE_ALIAS_ZONE` on the proxied container: the alias zone(s). The alias is derived for each domain as `<first label of the domain>.<alias zone>`. With `ACME_CHALLENGE_ALIAS_ZONE=alias-zone.tld`, `app.yourdomain.tld` uses `_acme-challenge.app.alias-zone.tld`, `yourdomain.tld` uses `_acme-challenge.yourdomain.alias-zone.tld`, and `*.yourdomain.tld` uses the same record as `yourdomain.tld`. Make sure that the first labels of your domains do not collide in the alias zone, or use `ACME_CHALLENGE_ALIAS` instead.
+- `ACME_CHALLENGE_ALIAS_ZONE` on the acme-companion container: a single default alias zone for every certificate obtained with the DNS-01 challenge.
 
-`ACME_CHALLENGE_ALIAS` takes precedence over `ACME_CHALLENGE_ALIAS_ZONE`, and the proxied container's `ACME_CHALLENGE_ALIAS_ZONE` over the acme-companion container's one. When none of them is set, the challenge uses the domain's own `_acme-challenge` record as before.
+On the proxied container, both variables accept a comma-separated list. The list is index-correlated with `ACME_HOST`, the same way `ACME_HOST` itself is a comma-separated list:
+
+- **one value** is used for every name of `ACME_HOST`;
+- **one value per `ACME_HOST` name**: the n-th value is used for the n-th name;
+- an **empty entry or `no`** means no alias for that name. The challenge then uses the name's own `_acme-challenge` record. A single `no` turns alias mode off for the container, even when the acme-companion container sets a default zone;
+- **any other number of values** is an error. It is logged, and the certificate is requested without any challenge alias. Nothing is guessed.
+
+```yaml
+    environment:
+      ACME_HOST: app.yourdomain.tld,api.otherdomain.tld,static.yourdomain.tld
+      # app -> _acme-challenge.app.alias-zone.tld
+      # api -> _acme-challenge.api.other-alias-zone.tld
+      # static -> its own _acme-challenge record
+      ACME_CHALLENGE_ALIAS_ZONE: alias-zone.tld,other-alias-zone.tld,no
+```
+
+The positions always refer to the names of `ACME_HOST` (not `VIRTUAL_HOST`), also with `ACME_SINGLE_DOMAIN_CERTS=true`.
+
+The first variable that is set decides for the whole certificate. That is `ACME_CHALLENGE_ALIAS` first, then the proxied container's `ACME_CHALLENGE_ALIAS_ZONE`, then the acme-companion container's `ACME_CHALLENGE_ALIAS_ZONE`. The levels are not mixed per name. When none of them is set, the challenge uses the domains' own `_acme-challenge` records as before.
 
 Example with Cloudflare, using an [API token](https://dash.cloudflare.com/profile/api-tokens) limited to the alias zone (permissions **Zone / Zone / Read** and **Zone / DNS / Edit**, zone resources **Include / Specific zone / alias-zone.tld**) and the ID of the alias zone:
 

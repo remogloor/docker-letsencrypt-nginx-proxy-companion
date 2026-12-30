@@ -74,8 +74,16 @@ ACME_CONTAINERS=(
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CA_URI="{{ $CA_URI }}"
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CA_BUNDLE="{{ $CA_BUNDLE }}"
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE="{{ $ACME_CHALLENGE }}"
-                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS="{{ $ACME_CHALLENGE_ALIAS }}"
-                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS_ZONE="{{ $ACME_CHALLENGE_ALIAS_ZONE }}"
+                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS=(
+{{- if $ACME_CHALLENGE_ALIAS }}{{ range $alias := split $ACME_CHALLENGE_ALIAS "," }}{{ " " }}'{{ trim $alias }}'{{ end }}{{ end }} )
+                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CHALLENGE_ALIAS_ZONE=(
+{{- if $ACME_CHALLENGE_ALIAS_ZONE }}{{ range $alias := split $ACME_CHALLENGE_ALIAS_ZONE "," }}{{ " " }}'{{ trim $alias }}'{{ end }}{{ end }} )
+                {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_ALL_HOSTS=(
+                    {{- range $allHost := split $hosts "," }}
+                        {{- $allHost := trim $allHost }}
+                        {{- $allHost := trimSuffix "." $allHost }}
+                        {{- if $allHost }}{{ " " }}'{{ $allHost }}'{{ end }}
+                    {{- end }} )
                 {{- "\n" }}ACME_{{ $cid }}_{{ $hostHash }}_CERT_PROFILE="{{ $ACME_CERT_PROFILE }}"
                 {{- if $ACMESH_DNS_API_CONFIG }}
                     {{- "\n" }}declare -A ACMESH_{{ $cid }}_{{ $hostHash }}_DNS_API_CONFIG=(
@@ -112,8 +120,10 @@ ACME_CONTAINERS=(
             {{- "\n" }}ACME_{{ $cid }}_CA_URI="{{ $CA_URI }}"
             {{- "\n" }}ACME_{{ $cid }}_CA_BUNDLE="{{ $CA_BUNDLE }}"
             {{- "\n" }}ACME_{{ $cid }}_CHALLENGE="{{ $ACME_CHALLENGE }}"
-            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS="{{ $ACME_CHALLENGE_ALIAS }}"
-            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS_ZONE="{{ $ACME_CHALLENGE_ALIAS_ZONE }}"
+            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS=(
+{{- if $ACME_CHALLENGE_ALIAS }}{{ range $alias := split $ACME_CHALLENGE_ALIAS "," }}{{ " " }}'{{ trim $alias }}'{{ end }}{{ end }} )
+            {{- "\n" }}ACME_{{ $cid }}_CHALLENGE_ALIAS_ZONE=(
+{{- if $ACME_CHALLENGE_ALIAS_ZONE }}{{ range $alias := split $ACME_CHALLENGE_ALIAS_ZONE "," }}{{ " " }}'{{ trim $alias }}'{{ end }}{{ end }} )
             {{- "\n" }}ACME_{{ $cid }}_CERT_PROFILE="{{ $ACME_CERT_PROFILE }}"
             {{- if $ACMESH_DNS_API_CONFIG }}
                 {{- "\n" }}declare -A ACMESH_{{ $cid }}_DNS_API_CONFIG=(

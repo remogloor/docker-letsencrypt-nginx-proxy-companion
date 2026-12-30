@@ -161,28 +161,40 @@ function cleanup_links {
     fi
 }
 
+function challenge_alias_list_is_set {
+    # Return 0 if the array (or scalar) named $1 has at least one non-empty entry.
+    local -n alias_list_ref="${1:?}"
+    local entry
+    for entry in "${alias_list_ref[@]}"; do
+        [[ -n "${entry// }" ]] && return 0
+    done
+    return 1
+}
+
 function get_challenge_alias {
-    # Print the acme.sh challenge alias for domain $1.
-    # $2: explicit alias (used as is for every domain), $3: alias zone
-    # (alias = first label of the domain + zone, e.g. app.example.com + alias.tld -> app.alias.tld).
+    # Print the acme.sh challenge alias for domain $1 from one alias list entry ($3).
+    # $2: 'alias' (the entry is the alias) or 'zone' (alias = first label of the domain + zone,
+    # e.g. app.example.com + alias.tld -> app.alias.tld).
+    # Returns 2 when the entry is empty or 'no' (no alias wanted for this domain),
+    # 1 when no alias can be derived.
     local domain="${1:?}"
-    local explicit_alias="${2:-}"
-    local alias_zone="${3:-}"
-    explicit_alias="${explicit_alias// }"
-    alias_zone="${alias_zone// }"
-    if [[ -n "${explicit_alias}" ]]; then
-        echo "${explicit_alias%.}"
+    local mode="${2:?}"
+    local entry="${3:-}"
+    entry="${entry// }"
+    if [[ -z "${entry}" || "$(lc "${entry}")" == 'no' ]]; then
+        return 2
+    fi
+    if [[ "${mode}" == 'alias' ]]; then
+        echo "${entry%.}"
         return 0
     fi
-    if [[ -n "${alias_zone}" ]]; then
-        # A wildcard is validated on the record of its base domain.
-        domain="${domain#\*.}"
-        local first_label="${domain%%.*}"
-        if [[ -n "${first_label}" && "${first_label}" != "${domain}" ]]; then
-            alias_zone="${alias_zone#.}"
-            echo "${first_label}.${alias_zone%.}"
-            return 0
-        fi
+    # A wildcard is validated on the record of its base domain.
+    domain="${domain#\*.}"
+    local first_label="${domain%%.*}"
+    if [[ -n "${first_label}" && "${first_label}" != "${domain}" ]]; then
+        entry="${entry#.}"
+        echo "${first_label}.${entry%.}"
+        return 0
     fi
     return 1
 }
@@ -540,32 +552,83 @@ function update_cert {
     set_ownership_and_permissions "${absolute_certificate_dir}"
 
     # DNS alias mode (acme.sh --challenge-alias), DNS-01 only.
-    # Precedence: per container/standalone ACME_CHALLENGE_ALIAS (same alias for every domain),
-    # then per container/standalone ACME_CHALLENGE_ALIAS_ZONE, then global ACME_CHALLENGE_ALIAS_ZONE
-    # (alias derived per domain as <first label>.<zone>).
-    local -n acme_challenge_alias="ACME_${cid}_CHALLENGE_ALIAS"
-    local -n acme_challenge_alias_zone="ACME_${cid}_CHALLENGE_ALIAS_ZONE"
-    local challenge_alias_zone="${acme_challenge_alias_zone:-${ACME_CHALLENGE_ALIAS_ZONE:-}}"
-    local challenge_alias_mode='false'
-    if [[ -n "${acme_challenge_alias// }" || -n "${challenge_alias_zone// }" ]]; then
-        if [[ "${acme_challenge}" == "DNS-01" ]]; then
-            challenge_alias_mode='true'
-        else
+    # The first list that is set decides for the whole certificate:
+    #   1. ACME_CHALLENGE_ALIAS (per container / standalone): alias domain(s),
+    #   2. ACME_CHALLENGE_ALIAS_ZONE (per container / standalone): alias zone(s),
+    #      the alias is derived per domain as <first label>.<zone>,
+    #   3. ACME_CHALLENGE_ALIAS_ZONE (acme-companion container): a single default zone.
+    # A list holds either one value (used for every domain) or one value per ACME_HOST name,
+    # by position. An empty or 'no' entry means no alias for that name.
+    local challenge_alias_mode=''
+    local challenge_alias_var=''
+    local challenge_alias_label=''
+    local -a challenge_alias_global_zone=()
+    if challenge_alias_list_is_set "ACME_${cid}_CHALLENGE_ALIAS"; then
+        challenge_alias_mode='alias'
+        challenge_alias_var="ACME_${cid}_CHALLENGE_ALIAS"
+        challenge_alias_label='ACME_CHALLENGE_ALIAS'
+    elif challenge_alias_list_is_set "ACME_${cid}_CHALLENGE_ALIAS_ZONE"; then
+        challenge_alias_mode='zone'
+        challenge_alias_var="ACME_${cid}_CHALLENGE_ALIAS_ZONE"
+        challenge_alias_label='ACME_CHALLENGE_ALIAS_ZONE'
+    elif [[ -n "${ACME_CHALLENGE_ALIAS_ZONE// }" ]]; then
+        # shellcheck disable=SC2034 # used through the challenge_alias_list nameref
+        challenge_alias_global_zone=("${ACME_CHALLENGE_ALIAS_ZONE}")
+        challenge_alias_mode='zone'
+        challenge_alias_var='challenge_alias_global_zone'
+        challenge_alias_label='ACME_CHALLENGE_ALIAS_ZONE (acme-companion container)'
+    fi
+
+    # Names the alias list positions refer to: all the ACME_HOST names of the container
+    # (ACME_<cid>_ALL_HOSTS, set when ACME_SINGLE_DOMAIN_CERTS splits them), else this certificate's.
+    local -n acme_all_hosts="ACME_${cid}_ALL_HOSTS"
+    local -a challenge_alias_names=("${hosts_array[@]}")
+    [[ ${#acme_all_hosts[@]} -gt 0 ]] && challenge_alias_names=("${acme_all_hosts[@]}")
+
+    local challenge_alias_count=0
+    if [[ -n "${challenge_alias_mode}" ]]; then
+        local -n challenge_alias_list="${challenge_alias_var}"
+        challenge_alias_count="${#challenge_alias_list[@]}"
+        if [[ "${acme_challenge}" != "DNS-01" ]]; then
             echo "Warning: ACME_CHALLENGE_ALIAS / ACME_CHALLENGE_ALIAS_ZONE are only used with the DNS-01 challenge, ignoring them for ${base_domain}."
+            challenge_alias_mode=''
+        elif [[ ${challenge_alias_count} -ne 1 && ${challenge_alias_count} -ne ${#challenge_alias_names[@]} ]]; then
+            echo "Error: ${challenge_alias_label} has ${challenge_alias_count} entries for ${#challenge_alias_names[@]} names (${challenge_alias_names[*]}). Use one value for all names or one value per name. Requesting the ${base_domain} certificate without challenge aliases."
+            challenge_alias_mode=''
         fi
     fi
 
     for domain in "${hosts_array[@]}"; do
         # Add all the domains to certificate
         params_issue_arr+=(--domain "${domain}")
-        if parse_true "${challenge_alias_mode}"; then
+        if [[ -n "${challenge_alias_mode}" ]]; then
             # acme.sh matches --challenge-alias values to --domain values by position,
             # so every domain gets one ('no' = no alias for this domain).
-            local challenge_alias
-            challenge_alias="$(get_challenge_alias "${domain}" "${acme_challenge_alias}" "${challenge_alias_zone}")"
-            if [[ -n "${challenge_alias}" ]]; then
+            local challenge_alias_index=0
+            local challenge_alias_found='true'
+            if [[ ${challenge_alias_count} -gt 1 ]]; then
+                challenge_alias_found='false'
+                local name_index
+                for name_index in "${!challenge_alias_names[@]}"; do
+                    if [[ "${challenge_alias_names[name_index]}" == "${domain}" ]]; then
+                        challenge_alias_index="${name_index}"
+                        challenge_alias_found='true'
+                        break
+                    fi
+                done
+            fi
+            local challenge_alias=''
+            local challenge_alias_rc=1
+            if parse_true "${challenge_alias_found}"; then
+                challenge_alias="$(get_challenge_alias "${domain}" "${challenge_alias_mode}" "${challenge_alias_list[challenge_alias_index]}")"
+                challenge_alias_rc=$?
+            fi
+            if [[ ${challenge_alias_rc} -eq 0 ]]; then
                 echo "Info: DNS alias mode, the challenge for ${domain} will use _acme-challenge.${challenge_alias}"
                 params_issue_arr+=(--challenge-alias "${challenge_alias}")
+            elif [[ ${challenge_alias_rc} -eq 2 ]]; then
+                echo "Info: DNS alias mode, no challenge alias for ${domain} (empty or 'no' entry), using its own _acme-challenge record."
+                params_issue_arr+=(--challenge-alias no)
             else
                 echo "Warning: could not determine a challenge alias for ${domain}, using its own _acme-challenge record."
                 params_issue_arr+=(--challenge-alias no)

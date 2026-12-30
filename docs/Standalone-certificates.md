@@ -98,6 +98,18 @@ declare -A ACMESH_alt_DNS_API_CONFIG=(
 )
 ```
 
+`ACME_uniqueidentifier_CHALLENGE_ALIAS`: alias domain for [DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation), used for every domain of the certificate. Only used with the DNS-01 challenge.
+
+`ACME_uniqueidentifier_CHALLENGE_ALIAS_ZONE`: alias zone for [DNS alias mode](./Let's-Encrypt-and-ACME.md#dns-alias-mode-cname-delegation), the alias of each domain is `<first label of the domain>.<alias zone>`. Defaults to the **acme-companion** container's `ACME_CHALLENGE_ALIAS_ZONE`. `ACME_uniqueidentifier_CHALLENGE_ALIAS` takes precedence over it.
+
+Example: `_acme-challenge.nas.yourdomain.tld` and `_acme-challenge.storage.yourdomain.tld` are CNAMEs to `_acme-challenge.nas.alias-zone.tld` and `_acme-challenge.storage.alias-zone.tld`
+```bash
+ACME_STANDALONE_CERTS=('nas')
+ACME_nas_HOST=('nas.yourdomain.tld' 'storage.yourdomain.tld')
+ACME_nas_CHALLENGE=DNS-01
+ACME_nas_CHALLENGE_ALIAS_ZONE='alias-zone.tld'
+```
+
 ### Picking up changes to letsencrypt_user_data
 
 The container does not actively watch the `/app/letsencrypt_user_data` file for changes.

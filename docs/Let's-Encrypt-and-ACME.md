@@ -65,6 +65,60 @@ volumes:
 
 If you experience issues with the DNS-01 ACME challenge, please try to get it working outside of the container before opening an issue. If you can't get it working outside of the container, please seek support on the [acme.sh repository](https://github.com/acmesh-official).
 
+#### DNS alias mode (CNAME delegation)
+
+With the DNS-01 challenge, the TXT records can be published in another zone than the one of the certificate's domains (acme.sh [DNS alias mode](https://github.com/acmesh-official/acme.sh/wiki/DNS-alias-mode)). Each `_acme-challenge.<domain>` record is a CNAME to a record in a dedicated alias zone, so the DNS API credentials given to acme-companion only need write access to that alias zone, not to the zones of your domains.
+
+For instance, with the alias zone `alias-zone.tld`:
+
+```
+_acme-challenge.app.yourdomain.tld.   CNAME   _acme-challenge.app.alias-zone.tld.
+_acme-challenge.api.otherdomain.tld.  CNAME   _acme-challenge.api.alias-zone.tld.
+```
+
+The alias is set with one of the following environment variables (only used when the challenge is `DNS-01`):
+
+- `ACME_CHALLENGE_ALIAS` on the proxied container: the alias domain used for every domain of the container's certificate(s) (for instance `validation.alias-zone.tld` if every `_acme-challenge.<domain>` record is a CNAME to `_acme-challenge.validation.alias-zone.tld`).
+- `ACME_CHALLENGE_ALIAS_ZONE` on the proxied container: the alias is derived for each domain as `<first label of the domain>.<alias zone>`. With `ACME_CHALLENGE_ALIAS_ZONE=alias-zone.tld`, `app.yourdomain.tld` uses `_acme-challenge.app.alias-zone.tld`, `yourdomain.tld` uses `_acme-challenge.yourdomain.alias-zone.tld` and `*.yourdomain.tld` uses the same record as `yourdomain.tld`. Make sure that the first labels of your domains do not collide in the alias zone, or use `ACME_CHALLENGE_ALIAS` instead.
+- `ACME_CHALLENGE_ALIAS_ZONE` on the acme-companion container: default alias zone for every certificate obtained with the DNS-01 challenge.
+
+`ACME_CHALLENGE_ALIAS` takes precedence over `ACME_CHALLENGE_ALIAS_ZONE`, and the proxied container's `ACME_CHALLENGE_ALIAS_ZONE` over the acme-companion container's one. When none of them is set, the challenge uses the domain's own `_acme-challenge` record as before.
+
+Example with Cloudflare, using an [API token](https://dash.cloudflare.com/profile/api-tokens) limited to the alias zone (permissions **Zone / Zone / Read** and **Zone / DNS / Edit**, zone resources **Include / Specific zone / alias-zone.tld**) and the ID of the alias zone:
+
+```yaml
+services:
+  # nginx proxy container omitted
+
+  acme:
+    image: nginxproxy/acme-companion
+    container_name: nginx-proxy-acme
+    volumes:
+      - certs:/etc/nginx/certs
+      - acme:/etc/acme.sh
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DEFAULT_EMAIL: mail@yourdomain.tld
+      ACME_CHALLENGE: DNS-01
+      ACMESH_DNS_API_CONFIG: |-
+        DNS_API: dns_cf
+        CF_Token: yourCloudflareTokenForTheAliasZone
+        CF_Zone_ID: theZoneIdOfAliasZoneTld
+
+  app:
+    image: yourapp
+    environment:
+      VIRTUAL_HOST: app.yourdomain.tld,api.otherdomain.tld
+      ACME_HOST: app.yourdomain.tld,api.otherdomain.tld
+      ACME_CHALLENGE_ALIAS_ZONE: alias-zone.tld
+
+volumes:
+  certs:
+  acme:
+```
+
+`CF_Zone_ID` must be the ID of the alias zone: acme.sh only writes TXT records in that zone. For standalone certificates, see [Standalone certificates](./Standalone-certificates.md).
+
 #### Multi-domains certificates
 
 Specify multiple hosts with a comma delimiter to create multi-domains ([SAN](https://www.digicert.com/subject-alternative-name.htm)) certificates (the first domain in the list will be the base domain).
